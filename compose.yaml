@@ -1,0 +1,43 @@
+# Three builds of one service, each held to the same box: 2 CPUs, 512 MB.
+#   docker compose up -d go            # or dotnet, dotnet-aot
+#   TARGET=go docker compose run --rm load   # 64 connections for 30 s
+x-box: &box
+  deploy:
+    resources:
+      limits:
+        cpus: "2"
+        memory: 512m
+  networks: [bench]
+
+services:
+  go:
+    <<: *box
+    build: ./go
+    image: osr-go
+    ports: ["18081:8080"]
+
+  dotnet:
+    <<: *box
+    build:
+      context: ./dotnet
+      args: { AOT: "false" }
+    image: osr-dotnet
+    ports: ["18082:8080"]
+
+  dotnet-aot:
+    <<: *box
+    build:
+      context: ./dotnet
+      args: { AOT: "true" }
+    image: osr-dotnet-aot
+    ports: ["18083:8080"]
+
+  load:
+    build: ./bench/loadgen
+    image: osr-loadgen
+    profiles: ["load"]
+    networks: [bench]
+    command: ["-target", "http://${TARGET:-go}:8080", "-conns", "${CONNS:-64}", "-duration", "${DURATION:-30s}"]
+
+networks:
+  bench: {}

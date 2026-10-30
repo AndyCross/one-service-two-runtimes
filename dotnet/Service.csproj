@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>service</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- PublishAot is passed on the command line: -p:PublishAot=true -->
+    <StripSymbols>true</StripSymbols>
+  </PropertyGroup>
+</Project>

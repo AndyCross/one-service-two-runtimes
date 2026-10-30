@@ -1,0 +1,9 @@
+toolchain=dotnet SDK 10.0.403
+build_s=47
+image_mb=48.3
+image_unpacked_mb=217
+artefact_mb=9.7
+idle_mb=16.4
+loaded_mb=59.0
+cpu_pct=213.48
+lines=71

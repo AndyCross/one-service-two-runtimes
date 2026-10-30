@@ -1,0 +1,9 @@
+toolchain=go version go1.27.3 linux/arm64
+build_s=4
+image_mb=2.5
+image_unpacked_mb=9
+artefact_mb=5.8
+idle_mb=2.1
+loaded_mb=17.6
+cpu_pct=199.64
+lines=118
