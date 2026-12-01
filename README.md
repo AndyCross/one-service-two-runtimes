@@ -3,7 +3,8 @@
 The same small HTTP service written twice, in Go and in C#, built three ways
 (Go, .NET on the JIT, .NET Native AOT), run in identical containers and
 measured on throughput, latency, memory, cold start, image size and build
-time. The write-up is at <https://stepinto.dev/posts/dotnet-to-go-measured/>.
+time. The write-up is at
+<https://stepinto.dev/go/one-service-two-runtimes-measured/>.
 
 ## The service
 
@@ -27,8 +28,13 @@ load run measures the runtime and not a growing heap.
 
 ## Run it
 
-You need Docker, Go (for the cold start probe, which runs on the host) and
-Python 3.
+Docker alone is not enough. The host needs three things:
+
+- Docker with Compose.
+- Go 1.27 or later, to build the cold start probe, which runs on the host.
+  An older Go from 1.21 on fetches the 1.27 toolchain by itself unless
+  `GOTOOLCHAIN=local` is set.
+- Python 3, for the size arithmetic and for `bench/summarise.py`.
 
 ```sh
 ./bench/bench.sh go           # one target
@@ -39,22 +45,40 @@ For each target the script does a clean `docker build --no-cache` and times
 it, reads the image and artefact sizes, starts the container under a 2 CPU
 and 512 MB limit, stops and starts it twenty times with `bench/coldstart`
 timing the first healthy reply and the first real request, reads idle memory,
-warms the service for ten seconds, runs k6 at 64 virtual users for thirty
-seconds, and reads memory again. `VUS`, `DURATION` and `COLD` override the
-defaults.
+warms the service for ten seconds, runs the load generator at 64 connections
+for thirty seconds three times while sampling the service's CPU every second,
+and reads memory again. The middle run of the three by request rate is the
+one reported.
 
-k6 runs in a container on the same compose network as the service, so the
-host's port forwarding is not in the measured path. The cold start probe runs
-on the host through the forwarded port, and reports the Docker CLI's own
-`docker start` time separately so it can be ignored.
+| Variable | Default | Sets |
+|---|---|---|
+| `CONNS` | `64` | Connections the load generator holds open |
+| `DURATION` | `30s` | Length of each load run |
+| `REPS` | `3` | Load runs per target |
+| `COLD` | `20` | Cold starts per target |
+
+```sh
+CONNS=128 REPS=5 ./bench/bench.sh go
+```
+
+The load generator is `bench/loadgen`, a small Go program. It runs in a
+container on the same compose network as the service, so the host's port
+forwarding is not in the measured path. Each connection loops over
+`POST /orders`, `GET /orders/{id}` and a `GET` for an order that does not
+exist. The cold start probe runs on the host through the forwarded port, and
+reports the Docker CLI's own `docker start` time separately so it can be
+ignored.
 
 ## What is measured
 
 | Column | Meaning |
 |---|---|
-| `req_per_s` | Requests completed per second over the 30 s run |
-| `p50_ms`, `p90_ms`, `p99_ms`, `max_ms` | Request time as k6 saw it |
+| `toolchain` | The compiler version, read from the image |
+| `req_per_s` | Requests completed per second in the middle run of the three |
+| `req_per_s_min`, `req_per_s_max` | The slowest and fastest of the three runs |
+| `p50_ms`, `p90_ms`, `p99_ms`, `max_ms` | Request time as the load generator saw it, same run as `req_per_s` |
 | `failed` | Responses other than 200, 201 or the expected 404 |
+| `cpu_pct_p90` | 90th percentile of the service's CPU, sampled each second across the load runs. Near 200 means the service was saturated and not the load generator |
 | `idle_rss_mb` | Container memory a second after the cold starts, no load yet |
 | `loaded_rss_mb` | Container memory at the end of the load run |
 | `ready_ms` | `docker start` returning to the first `200` from `/healthz`, median of 20 |
